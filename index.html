@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sistem Informasi Absensi Kelas - MI Bustanul Huda 02 Dawuhan</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
@@ -13,7 +14,7 @@
     <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-3">
       <div>
         <h1 class="text-xl font-bold">Sistem Informasi Absensi Kelas</h1>
-        <p class="text-xs text-emerald-100">MI Bustanul Huda 02 Dawuhan • Database Relasional Web</p>
+        <p class="text-xs text-emerald-100">MI Bustanul Huda 02 Dawuhan • Database Cloud Terpusat (Supabase)</p>
       </div>
       <nav class="flex flex-wrap gap-1.5 text-sm">
         <button onclick="switchTab('dashboard')" id="btn-dashboard" class="tab-btn px-3 py-1.5 rounded bg-white text-emerald-800 font-semibold">1. Rekap Otomatis</button>
@@ -28,11 +29,16 @@
 
   <main class="max-w-6xl mx-auto p-6">
 
+    <!-- Status Sinkronisasi -->
+    <div id="sync-banner" class="mb-4 text-xs px-3 py-2 rounded bg-emerald-100 text-emerald-800 flex justify-between items-center">
+      <span id="sync-text">Menghubungkan ke server database pusat...</span>
+      <button onclick="loadFromCloud()" class="underline font-semibold">Refresh Data</button>
+    </div>
+
     <!-- FITUR 1: DASHBOARD & REKAP OTOMATIS -->
     <section id="tab-dashboard" class="tab-content">
       <div class="flex justify-between items-center mb-4">
         <h2 class="text-lg font-bold">Rekapitulasi Kehadiran Real-Time (GROUP BY Status)</h2>
-        <button onclick="resetData()" class="text-xs bg-slate-200 hover:bg-slate-300 px-3 py-1.5 rounded text-slate-700">Reset Data Simulasi</button>
       </div>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <div class="bg-white p-4 rounded-lg shadow border-l-4 border-emerald-500">
@@ -98,8 +104,8 @@
             <label class="block text-sm font-medium mb-1">Keterangan</label>
             <input type="text" id="input-keterangan" value="Tepat Waktu" class="w-full border p-2 rounded" required />
           </div>
-          <button type="submit" class="w-full bg-emerald-600 text-white py-2 rounded font-semibold hover:bg-emerald-700">
-            Simpan Kehadiran (Auto-Timestamp Jam_Scan)
+          <button type="submit" id="btn-submit-absen" class="w-full bg-emerald-600 text-white py-2 rounded font-semibold hover:bg-emerald-700">
+            Simpan Kehadiran ke Server Pusat
           </button>
         </form>
       </div>
@@ -174,7 +180,7 @@
     <section id="tab-schema" class="tab-content hidden">
       <div class="bg-white p-6 rounded-lg shadow">
         <h2 class="text-lg font-bold mb-2">Implementasi 7 Entitas Database Relasional (Tugas 1)</h2>
-        <p class="text-sm text-slate-500 mb-4">Struktur data relasional aktif yang berjalan di dalam sistem:</p>
+        <p class="text-sm text-slate-500 mb-4">Struktur data relasional aktif yang tersimpan di server database cloud:</p>
         <div id="schema-grid" class="grid md:grid-cols-2 gap-4 text-xs font-mono"></div>
       </div>
     </section>
@@ -182,49 +188,57 @@
   </main>
 
   <script>
-    // DATA AWAL SESUAI RANCANGAN DATABASE TUGAS 1
-    const INITIAL_DATA = {
-      tahun_ajaran: [
-        { id_ta: 'TA26-1', tahun: '2026/2027', semester: 'Ganjil', status_aktif: 'Aktif' }
-      ],
-      guru: [
-        { nip: '198001012005012001', nama_guru: 'Heni Fujiati, S.Pd.I', no_hp: '081234567890', jabatan: 'Kepala Sekolah' },
-        { nip: '198502022010012002', nama_guru: 'Siti Faozah, S.Pd.I', no_hp: '081234567891', jabatan: 'Guru Kelas' },
-        { nip: '199003032015011003', nama_guru: 'Budi Santoso, S.Pd', no_hp: '081999888777', jabatan: 'Guru Mapel' }
-      ],
-      kelas: [
-        { id_kelas: 'KLS4A', nama_kelas: 'Kelas 4 A', tingkat: '4', id_ta: 'TA26-1', nip: '198502022010012002' },
-        { id_kelas: 'KLS5A', nama_kelas: 'Kelas 5 A', tingkat: '5', id_ta: 'TA26-1', nip: '198001012005012001' }
-      ],
-      mata_pelajaran: [
-        { kode_mapel: 'MP01', nama_mapel: 'Matematika', kkm: 70 },
-        { kode_mapel: 'MP02', nama_mapel: 'Bahasa Indonesia', kkm: 75 },
-        { kode_mapel: 'MP03', nama_mapel: 'Ilmu Pengetahuan Alam & Sosial', kkm: 70 }
-      ],
-      siswa: [
-        { nisn: '0101234567', nama_siswa: 'Ahmad Dani', jenis_klamin: 'Laki-laki', alamat: 'Desa Dawuhan RT 01', no_hp_ortu: '085700112233', id_kelas: 'KLS4A' },
-        { nisn: '0102345678', nama_siswa: 'Siti Aminah', jenis_klamin: 'Perempuan', alamat: 'Desa Dawuhan RT 02', no_hp_ortu: '085700112234', id_kelas: 'KLS4A' },
-        { nisn: '0103456789', nama_siswa: 'Bima Sakti', jenis_klamin: 'Laki-laki', alamat: 'Kecamatan Talang', no_hp_ortu: '085700112235', id_kelas: 'KLS5A' }
-      ],
-      jadwal_pelajaran: [
-        { id_jadwal: 'JDW01', hari: 'Senin', jam_ke: 1, jam_mulai: '07:00', jam_selesai: '08:30', nip: '198502022010012002', kode_mapel: 'MP01', id_kelas: 'KLS4A' },
-        { id_jadwal: 'JDW02', hari: 'Senin', jam_ke: 2, jam_mulai: '08:30', jam_selesai: '10:00', nip: '198502022010012002', kode_mapel: 'MP02', id_kelas: 'KLS4A' },
-        { id_jadwal: 'JDW03', hari: 'Selasa', jam_ke: 1, jam_mulai: '07:00', jam_selesai: '08:30', nip: '198001012005012001', kode_mapel: 'MP03', id_kelas: 'KLS5A' }
-      ],
+    // =========================================================================
+    // ISI 2 BARIS DI BAWAH INI DENGAN PROJECT URL & ANON KEY DARI SUPABASE ANDA
+    // =========================================================================
+    const SUPABASE_URL = 'https://cktcigmxizngeqzilqkx.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_590l6jqCH0HnrAg79-xXrQ_pLMPDN-f';
+    // =========================================================================
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let db = {
+      tahun_ajaran: [],
+      guru: [],
+      kelas: [],
+      mata_pelajaran: [],
+      siswa: [],
+      jadwal_pelajaran: [],
       absensi: []
     };
 
-    let db = JSON.parse(localStorage.getItem('db_absensi_sekolah')) || INITIAL_DATA;
+    async function loadFromCloud() {
+      const syncText = document.getElementById('sync-text');
+      const syncBanner = document.getElementById('sync-banner');
+      syncText.innerText = 'Memuat data terbaru dari server pusat...';
 
-    function saveDB() {
-      localStorage.setItem('db_absensi_sekolah', JSON.stringify(db));
-      renderAll();
-    }
+      try {
+        const [ta, gr, kl, mp, sw, jw, ab] = await Promise.all([
+          supabaseClient.from('tahun_ajaran').select('*'),
+          supabaseClient.from('guru').select('*'),
+          supabaseClient.from('kelas').select('*'),
+          supabaseClient.from('mata_pelajaran').select('*'),
+          supabaseClient.from('siswa').select('*'),
+          supabaseClient.from('jadwal_pelajaran').select('*'),
+          supabaseClient.from('absensi').select('*').order('tanggal', { ascending: false }).order('id_absensi', { ascending: false })
+        ]);
 
-    function resetData() {
-      if (confirm('Kembalikan seluruh data ke kondisi awal?')) {
-        db = JSON.parse(JSON.stringify(INITIAL_DATA));
-        saveDB();
+        if (sw.error) throw sw.error;
+
+        db.tahun_ajaran = ta.data || [];
+        db.guru = gr.data || [];
+        db.kelas = kl.data || [];
+        db.mata_pelajaran = mp.data || [];
+        db.siswa = sw.data || [];
+        db.jadwal_pelajaran = jw.data || [];
+        db.absensi = ab.data || [];
+
+        syncBanner.className = 'mb-4 text-xs px-3 py-2 rounded bg-emerald-100 text-emerald-800 flex justify-between items-center';
+        syncText.innerText = 'Terhubung ke Database Cloud • Data tersinkronisasi untuk seluruh operator (' + db.siswa.length + ' siswa, ' + db.absensi.length + ' log absensi)';
+        renderAll();
+      } catch (err) {
+        syncBanner.className = 'mb-4 text-xs px-3 py-2 rounded bg-red-100 text-red-800 flex justify-between items-center';
+        syncText.innerText = 'Gagal terhubung ke Supabase: ' + err.message + ' (Pastikan SUPABASE_URL dan SUPABASE_ANON_KEY sudah diisi dengan benar)';
       }
     }
 
@@ -247,13 +261,11 @@
     const getJadwal = (id) => db.jadwal_pelajaran.find(j => j.id_jadwal === id);
 
     function renderAll() {
-      // Statistik
       document.getElementById('stat-hadir').innerText = db.absensi.filter(a => a.status === 'Hadir').length;
       document.getElementById('stat-terlambat').innerText = db.absensi.filter(a => a.status === 'Terlambat').length;
       document.getElementById('stat-izin').innerText = db.absensi.filter(a => a.status === 'Izin' || a.status === 'Sakit').length;
       document.getElementById('stat-alpa').innerText = db.absensi.filter(a => a.status === 'Alpa').length;
 
-      // Tabel Absensi
       document.getElementById('tabel-absensi').innerHTML = db.absensi.map(item => {
         const s = getSiswa(item.nisn);
         const j = getJadwal(item.id_jadwal);
@@ -272,14 +284,12 @@
         </tr>`;
       }).join('');
 
-      // Dropdown Input Absensi
       document.getElementById('input-jadwal').innerHTML = '<option value="">-- Pilih Jadwal --</option>' +
-        db.jadwal_pelajaran.map(j => `<option value="${j.id_jadwal}">[${j.id_jadwal}] ${j.hari} (${j.jam_mulai}) - ${getKelas(j.id_kelas)?.nama_kelas} - ${getMapel(j.kode_mapel)?.nama_mapel}</option>`).join('');
+        db.jadwal_pelajaran.map(j => `<option value="${j.id_jadwal}">[${j.id_jadwal}] ${j.hari} (${j.jam_mulai}) - ${getKelas(j.id_kelas)?.nama_kelas} -${getMapel(j.kode_mapel)?.nama_mapel}</option>`).join('');
 
       document.getElementById('input-siswa').innerHTML = '<option value="">-- Pilih Siswa --</option>' +
         db.siswa.map(s => `<option value="${s.nisn}">${s.nisn} - ${s.nama_siswa} (${getKelas(s.id_kelas)?.nama_kelas})</option>`).join('');
 
-      // Dropdown & Tabel Siswa
       document.getElementById('s-kelas').innerHTML = db.kelas.map(k => `<option value="${k.id_kelas}">${k.nama_kelas} (${k.id_kelas})</option>`).join('');
       document.getElementById('tabel-siswa').innerHTML = db.siswa.map(s => `<tr class="border-b">
         <td class="p-3 font-mono text-xs">${s.nisn}</td>
@@ -289,29 +299,27 @@
         <td class="p-3">${s.no_hp_ortu}</td>
       </tr>`).join('');
 
-      // Tabel Jadwal
       document.getElementById('tabel-jadwal').innerHTML = db.jadwal_pelajaran.map(j => `<tr class="border-b">
         <td class="p-3 font-mono text-xs">${j.id_jadwal}</td>
-        <td class="p-3">${j.hari}, ${j.jam_mulai} - ${j.jam_selesai}</td>
+        <td class="p-3">${j.hari}, ${j.jam_mulai} -${j.jam_selesai}</td>
         <td class="p-3 font-medium">${getKelas(j.id_kelas)?.nama_kelas}</td>
         <td class="p-3">${getMapel(j.kode_mapel)?.nama_mapel}</td>
         <td class="p-3">${getGuru(j.nip)?.nama_guru}</td>
       </tr>`).join('');
 
-      // Skema DB
       document.getElementById('schema-grid').innerHTML = Object.entries(db).map(([name, rows]) => `
         <div class="border rounded p-3 bg-slate-50">
           <div class="font-bold text-emerald-700 uppercase mb-1">TABEL: ${name} (${rows.length} baris)</div>
-          <pre class="overflow-x-auto text-slate-600">${JSON.stringify(rows[0], null, 2)}</pre>
+          <pre class="overflow-x-auto text-slate-600">${JSON.stringify(rows[0] || {}, null, 2)}</pre>
         </div>
       `).join('');
     }
 
-    function simpanAbsensi(e) {
+    async function simpanAbsensi(e) {
       e.preventDefault();
       const now = new Date();
       const newAbsen = {
-        id_absensi: 'ABS' + String(db.absensi.length + 1).padStart(2, '0'),
+        id_absensi: 'ABS' + String(Math.floor(100 + Math.random() * 900)),
         tanggal: now.toISOString().split('T')[0],
         jam_scan: now.toTimeString().slice(0, 5),
         status: document.getElementById('input-status').value,
@@ -319,27 +327,32 @@
         id_jadwal: document.getElementById('input-jadwal').value,
         nisn: document.getElementById('input-siswa').value
       };
-      db.absensi.unshift(newAbsen);
-      saveDB();
-      alert('Data kehadiran berhasil dicatat!');
+
+      const { error } = await supabaseClient.from('absensi').insert([newAbsen]);
+      if (error) return alert('Gagal menyimpan ke server: ' + error.message);
+
+      alert('Data kehadiran berhasil disimpan ke server pusat!');
+      await loadFromCloud();
       switchTab('dashboard');
     }
 
-    function tambahSiswa(e) {
+    async function tambahSiswa(e) {
       e.preventDefault();
-      const nisn = document.getElementById('s-nisn').value;
-      if (db.siswa.some(s => s.nisn === nisn)) return alert('Error Primary Key: NISN sudah terdaftar!');
-      db.siswa.push({
-        nisn,
-        nama_siswa: document.getElementById('s-nama').value,
+      const newSiswa = {
+        nisn: document.getElementById('s-nisn').value.trim(),
+        nama_siswa: document.getElementById('s-nama').value.trim(),
         jenis_klamin: document.getElementById('s-jk').value,
-        alamat: document.getElementById('s-alamat').value,
-        no_hp_ortu: document.getElementById('s-hp').value,
+        alamat: document.getElementById('s-alamat').value.trim(),
+        no_hp_ortu: document.getElementById('s-hp').value.trim(),
         id_kelas: document.getElementById('s-kelas').value
-      });
-      saveDB();
+      };
+
+      const { error } = await supabaseClient.from('siswa').insert([newSiswa]);
+      if (error) return alert('Gagal menyimpan siswa (cek duplikat NISN): ' + error.message);
+
       e.target.reset();
-      alert('Siswa baru berhasil ditambahkan!');
+      alert('Siswa baru berhasil disimpan ke server pusat!');
+      await loadFromCloud();
     }
 
     function cariKehadiranOrtu() {
@@ -357,15 +370,3 @@
         const m = j ? getMapel(j.kode_mapel) : null;
         return `<div class="p-3 border rounded flex justify-between items-center">
           <div>
-            <p class="font-semibold">${s?.nama_siswa} - ${m?.nama_mapel}</p>
-            <p class="text-xs text-slate-500">Tanggal: ${a.tanggal} | Jam Scan: ${a.jam_scan} | Ket: ${a.keterangan}</p>
-          </div>
-          <span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold">${a.status}</span>
-        </div>`;
-      }).join('');
-    }
-
-    renderAll();
-  </script>
-</body>
-</html>
