@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sistem Informasi Absensi Kelas - MI Bustanul Huda 02 Dawuhan</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
@@ -30,7 +29,7 @@
   <main class="max-w-6xl mx-auto p-6">
 
     <!-- Status Sinkronisasi -->
-    <div id="sync-banner" class="mb-4 text-xs px-3 py-2 rounded bg-emerald-100 text-emerald-800 flex justify-between items-center">
+    <div id="sync-banner" class="mb-4 text-xs px-3 py-2 rounded bg-amber-100 text-amber-800 flex justify-between items-center">
       <span id="sync-text">Menghubungkan ke server database pusat...</span>
       <button onclick="loadFromCloud()" class="underline font-semibold">Refresh Data</button>
     </div>
@@ -57,3 +56,54 @@
           <p class="text-sm text-slate-500">Alpa</p>
           <p id="stat-alpa" class="text-2xl font-bold text-red-600">0</p>
         </div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow overflow-x-auto">
+        <div class="p-4 border-b font-semibold">Log Absensi Terkini (JOIN Siswa, Jadwal, Kelas, Mapel)</div>
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-100 text-slate-600">
+            <tr>
+              <th class="p-3">ID</th>
+              <th class="p-3">Tanggal & Jam Scan</th>
+              <th class="p-3">Nama Siswa (NISN)</th>
+              <th class="p-3">Kelas & Mapel</th>
+              <th class="p-3">Status</th>
+              <th class="p-3">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody id="tabel-absensi"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FITUR 2: INPUT ABSENSI BERBASIS JADWAL -->
+    <section id="tab-input-absen" class="tab-content hidden">
+      <div class="bg-white p-6 rounded-lg shadow max-w-xl mx-auto">
+        <h2 class="text-lg font-bold mb-4">Catat Kehadiran Siswa (Sesi Pelajaran)</h2>
+        <form onsubmit="simpanAbsensi(event)" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium mb-1">Pilih Jadwal Pelajaran (FK: ID_Jadwal)</label>
+            <select id="input-jadwal" class="w-full border p-2 rounded" required></select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Pilih Siswa (FK: NISN)</label>
+            <select id="input-siswa" class="w-full border p-2 rounded" required></select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Status Kehadiran</label>
+            <select id="input-status" class="w-full border p-2 rounded">
+              <option value="Hadir">Hadir</option>
+              <option value="Terlambat">Terlambat</option>
+              <option value="Izin">Izin</option>
+              <option value="Sakit">Sakit</option>
+              <option value="Alpa">Alpa</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Keterangan</label>
+            <input type="text" id="input-keterangan" value="Tepat Waktu" class="w-full border p-2 rounded" required />
+          </div>
+          <button type="submit" id="btn-submit-absen" class="w-full bg-emerald-600 text-white py-2 rounded font-semibold hover:bg-emerald-700">
+            Simpan Kehadiran ke Server Pusat
+          </button>
+        </form>
