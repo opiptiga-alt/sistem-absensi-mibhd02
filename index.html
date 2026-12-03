@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Informasi Absensi Kelas - MI Bustanul Huda 02 Dawuhan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- Header & Navigasi 5 Fitur Utama -->
+  <header class="bg-emerald-700 text-white p-4 shadow-md">
+    <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-3">
+      <div>
+        <h1 class="text-xl font-bold">Sistem Informasi Absensi Kelas</h1>
+        <p class="text-xs text-emerald-100">MI Bustanul Huda 02 Dawuhan • Database Relasional Web</p>
+      </div>
+      <nav class="flex flex-wrap gap-1.5 text-sm">
+        <button onclick="switchTab('dashboard')" id="btn-dashboard" class="tab-btn px-3 py-1.5 rounded bg-white text-emerald-800 font-semibold">1. Rekap Otomatis</button>
+        <button onclick="switchTab('input-absen')" id="btn-input-absen" class="tab-btn px-3 py-1.5 rounded hover:bg-emerald-600">2. Input Absensi</button>
+        <button onclick="switchTab('siswa')" id="btn-siswa" class="tab-btn px-3 py-1.5 rounded hover:bg-emerald-600">3. Data Siswa</button>
+        <button onclick="switchTab('jadwal')" id="btn-jadwal" class="tab-btn px-3 py-1.5 rounded hover:bg-emerald-600">4. Jadwal</button>
+        <button onclick="switchTab('ortu')" id="btn-ortu" class="tab-btn px-3 py-1.5 rounded hover:bg-emerald-600">5. Portal Ortu</button>
+        <button onclick="switchTab('schema')" id="btn-schema" class="tab-btn px-3 py-1.5 rounded bg-emerald-800 hover:bg-emerald-600">Skema DB</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-6">
+
+    <!-- FITUR 1: DASHBOARD & REKAP OTOMATIS -->
+    <section id="tab-dashboard" class="tab-content">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-lg font-bold">Rekapitulasi Kehadiran Real-Time (GROUP BY Status)</h2>
+        <button onclick="resetData()" class="text-xs bg-slate-200 hover:bg-slate-300 px-3 py-1.5 rounded text-slate-700">Reset Data Simulasi</button>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white p-4 rounded-lg shadow border-l-4 border-emerald-500">
+          <p class="text-sm text-slate-500">Hadir</p>
+          <p id="stat-hadir" class="text-2xl font-bold text-emerald-600">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-lg shadow border-l-4 border-amber-500">
+          <p class="text-sm text-slate-500">Terlambat</p>
+          <p id="stat-terlambat" class="text-2xl font-bold text-amber-600">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-lg shadow border-l-4 border-blue-500">
+          <p class="text-sm text-slate-500">Izin / Sakit</p>
+          <p id="stat-izin" class="text-2xl font-bold text-blue-600">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-lg shadow border-l-4 border-red-500">
+          <p class="text-sm text-slate-500">Alpa</p>
+          <p id="stat-alpa" class="text-2xl font-bold text-red-600">0</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow overflow-x-auto">
+        <div class="p-4 border-b font-semibold">Log Absensi Terkini (JOIN Siswa, Jadwal, Kelas, Mapel)</div>
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-100 text-slate-600">
+            <tr>
+              <th class="p-3">ID</th>
+              <th class="p-3">Tanggal & Jam Scan</th>
+              <th class="p-3">Nama Siswa (NISN)</th>
+              <th class="p-3">Kelas & Mapel</th>
+              <th class="p-3">Status</th>
+              <th class="p-3">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody id="tabel-absensi"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FITUR 2: INPUT ABSENSI BERBASIS JADWAL -->
+    <section id="tab-input-absen" class="tab-content hidden">
+      <div class="bg-white p-6 rounded-lg shadow max-w-xl mx-auto">
+        <h2 class="text-lg font-bold mb-4">Catat Kehadiran Siswa (Sesi Pelajaran)</h2>
+        <form onsubmit="simpanAbsensi(event)" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium mb-1">Pilih Jadwal Pelajaran (FK: ID_Jadwal)</label>
+            <select id="input-jadwal" class="w-full border p-2 rounded" required></select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Pilih Siswa (FK: NISN)</label>
+            <select id="input-siswa" class="w-full border p-2 rounded" required></select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Status Kehadiran</label>
+            <select id="input-status" class="w-full border p-2 rounded">
+              <option value="Hadir">Hadir</option>
+              <option value="Terlambat">Terlambat</option>
+              <option value="Izin">Izin</option>
+              <option value="Sakit">Sakit</option>
+              <option value="Alpa">Alpa</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Keterangan</label>
+            <input type="text" id="input-keterangan" value="Tepat Waktu" class="w-full border p-2 rounded" required />
+          </div>
+          <button type="submit" class="w-full bg-emerald-600 text-white py-2 rounded font-semibold hover:bg-emerald-700">
+            Simpan Kehadiran (Auto-Timestamp Jam_Scan)
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- FITUR 3: KELOLA DATA SISWA -->
+    <section id="tab-siswa" class="tab-content hidden">
+      <div class="grid md:grid-cols-3 gap-6">
+        <div class="bg-white p-5 rounded-lg shadow h-fit">
+          <h3 class="font-bold mb-3">+ Tambah Siswa Baru</h3>
+          <form onsubmit="tambahSiswa(event)" class="space-y-3 text-sm">
+            <input id="s-nisn" required placeholder="NISN (PK, Contoh: 0109998887)" class="w-full border p-2 rounded" />
+            <input id="s-nama" required placeholder="Nama Lengkap Siswa" class="w-full border p-2 rounded" />
+            <select id="s-jk" class="w-full border p-2 rounded">
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+            <input id="s-alamat" required placeholder="Alamat" class="w-full border p-2 rounded" />
+            <input id="s-hp" required placeholder="No HP Orang Tua" class="w-full border p-2 rounded" />
+            <select id="s-kelas" class="w-full border p-2 rounded"></select>
+            <button type="submit" class="w-full bg-emerald-600 text-white py-2 rounded font-semibold hover:bg-emerald-700">Simpan Siswa</button>
+          </form>
+        </div>
+        <div class="md:col-span-2 bg-white rounded-lg shadow overflow-x-auto">
+          <div class="p-4 border-b font-bold">Master Data Siswa (Tabel SISWA)</div>
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-100">
+              <tr>
+                <th class="p-3">NISN (PK)</th>
+                <th class="p-3">Nama Siswa</th>
+                <th class="p-3">L/P</th>
+                <th class="p-3">Kelas (FK)</th>
+                <th class="p-3">No HP Ortu</th>
+              </tr>
+            </thead>
+            <tbody id="tabel-siswa"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- FITUR 4: JADWAL PELAJARAN -->
+    <section id="tab-jadwal" class="tab-content hidden">
+      <div class="bg-white rounded-lg shadow overflow-x-auto">
+        <div class="p-4 border-b font-bold">Jadwal Pelajaran Aktif (Tabel JADWAL_PELAJARAN)</div>
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-100">
+            <tr>
+              <th class="p-3">ID Jadwal</th>
+              <th class="p-3">Hari & Jam</th>
+              <th class="p-3">Kelas</th>
+              <th class="p-3">Mata Pelajaran</th>
+              <th class="p-3">Guru Pengampu</th>
+            </tr>
+          </thead>
+          <tbody id="tabel-jadwal"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FITUR 5: PORTAL CEK KEHADIRAN ORANG TUA -->
+    <section id="tab-ortu" class="tab-content hidden">
+      <div class="max-w-2xl mx-auto bg-white p-6 rounded-lg shadow">
+        <h2 class="text-lg font-bold mb-2">Portal Pemantauan Kehadiran Siswa (Orang Tua)</h2>
+        <p class="text-sm text-slate-500 mb-4">Masukkan NISN putra/putri Anda untuk memantau kehadiran real-time (Coba ketik: <b>0101234567</b> atau <b>0102345678</b>).</p>
+        <input type="text" id="cari-nisn" onkeyup="cariKehadiranOrtu()" placeholder="Ketik NISN Siswa..." class="w-full border p-2.5 rounded mb-4" />
+        <div id="hasil-ortu" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- SKEMA DATABASE 7 ENTITAS TUGAS 1 -->
+    <section id="tab-schema" class="tab-content hidden">
+      <div class="bg-white p-6 rounded-lg shadow">
+        <h2 class="text-lg font-bold mb-2">Implementasi 7 Entitas Database Relasional (Tugas 1)</h2>
+        <p class="text-sm text-slate-500 mb-4">Struktur data relasional aktif yang berjalan di dalam sistem:</p>
+        <div id="schema-grid" class="grid md:grid-cols-2 gap-4 text-xs font-mono"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // DATA AWAL SESUAI RANCANGAN DATABASE TUGAS 1
+    const INITIAL_DATA = {
+      tahun_ajaran: [
+        { id_ta: 'TA26-1', tahun: '2026/2027', semester: 'Ganjil', status_aktif: 'Aktif' }
+      ],
+      guru: [
+        { nip: '198001012005012001', nama_guru: 'Heni Fujiati, S.Pd.I', no_hp: '081234567890', jabatan: 'Kepala Sekolah' },
+        { nip: '198502022010012002', nama_guru: 'Siti Faozah, S.Pd.I', no_hp: '081234567891', jabatan: 'Guru Kelas' },
+        { nip: '199003032015011003', nama_guru: 'Budi Santoso, S.Pd', no_hp: '081999888777', jabatan: 'Guru Mapel' }
+      ],
+      kelas: [
+        { id_kelas: 'KLS4A', nama_kelas: 'Kelas 4 A', tingkat: '4', id_ta: 'TA26-1', nip: '198502022010012002' },
+        { id_kelas: 'KLS5A', nama_kelas: 'Kelas 5 A', tingkat: '5', id_ta: 'TA26-1', nip: '198001012005012001' }
+      ],
+      mata_pelajaran: [
+        { kode_mapel: 'MP01', nama_mapel: 'Matematika', kkm: 70 },
+        { kode_mapel: 'MP02', nama_mapel: 'Bahasa Indonesia', kkm: 75 },
+        { kode_mapel: 'MP03', nama_mapel: 'Ilmu Pengetahuan Alam & Sosial', kkm: 70 }
+      ],
+      siswa: [
+        { nisn: '0101234567', nama_siswa: 'Ahmad Dani', jenis_klamin: 'Laki-laki', alamat: 'Desa Dawuhan RT 01', no_hp_ortu: '085700112233', id_kelas: 'KLS4A' },
+        { nisn: '0102345678', nama_siswa: 'Siti Aminah', jenis_klamin: 'Perempuan', alamat: 'Desa Dawuhan RT 02', no_hp_ortu: '085700112234', id_kelas: 'KLS4A' },
+        { nisn: '0103456789', nama_siswa: 'Bima Sakti', jenis_klamin: 'Laki-laki', alamat: 'Kecamatan Talang', no_hp_ortu: '085700112235', id_kelas: 'KLS5A' }
+      ],
+      jadwal_pelajaran: [
+        { id_jadwal: 'JDW01', hari: 'Senin', jam_ke: 1, jam_mulai: '07:00', jam_selesai: '08:30', nip: '198502022010012002', kode_mapel: 'MP01', id_kelas: 'KLS4A' },
+        { id_jadwal: 'JDW02', hari: 'Senin', jam_ke: 2, jam_mulai: '08:30', jam_selesai: '10:00', nip: '198502022010012002', kode_mapel: 'MP02', id_kelas: 'KLS4A' },
+        { id_jadwal: 'JDW03', hari: 'Selasa', jam_ke: 1, jam_mulai: '07:00', jam_selesai: '08:30', nip: '198001012005012001', kode_mapel: 'MP03', id_kelas: 'KLS5A' }
+      ],
+      absensi: []
+    };
+
+    let db = JSON.parse(localStorage.getItem('db_absensi_sekolah')) || INITIAL_DATA;
+
+    function saveDB() {
+      localStorage.setItem('db_absensi_sekolah', JSON.stringify(db));
+      renderAll();
+    }
+
+    function resetData() {
+      if (confirm('Kembalikan seluruh data ke kondisi awal?')) {
+        db = JSON.parse(JSON.stringify(INITIAL_DATA));
+        saveDB();
+      }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-emerald-800', 'font-semibold');
+        btn.classList.add('hover:bg-emerald-600');
+      });
+      const activeBtn = document.getElementById('btn-' + tabName);
+      activeBtn.classList.add('bg-white', 'text-emerald-800', 'font-semibold');
+      activeBtn.classList.remove('hover:bg-emerald-600');
+    }
+
+    const getSiswa = (nisn) => db.siswa.find(s => s.nisn === nisn);
+    const getKelas = (id) => db.kelas.find(k => k.id_kelas === id);
+    const getGuru = (nip) => db.guru.find(g => g.nip === nip);
+    const getMapel = (kode) => db.mata_pelajaran.find(m => m.kode_mapel === kode);
+    const getJadwal = (id) => db.jadwal_pelajaran.find(j => j.id_jadwal === id);
+
+    function renderAll() {
+      // Statistik
+      document.getElementById('stat-hadir').innerText = db.absensi.filter(a => a.status === 'Hadir').length;
+      document.getElementById('stat-terlambat').innerText = db.absensi.filter(a => a.status === 'Terlambat').length;
+      document.getElementById('stat-izin').innerText = db.absensi.filter(a => a.status === 'Izin' || a.status === 'Sakit').length;
+      document.getElementById('stat-alpa').innerText = db.absensi.filter(a => a.status === 'Alpa').length;
+
+      // Tabel Absensi
+      document.getElementById('tabel-absensi').innerHTML = db.absensi.map(item => {
+        const s = getSiswa(item.nisn);
+        const j = getJadwal(item.id_jadwal);
+        const k = j ? getKelas(j.id_kelas) : null;
+        const m = j ? getMapel(j.kode_mapel) : null;
+        const badge = item.status === 'Hadir' ? 'bg-emerald-100 text-emerald-700' :
+                      item.status === 'Terlambat' ? 'bg-amber-100 text-amber-700' :
+                      item.status === 'Alpa' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700';
+        return `<tr class="border-b">
+          <td class="p-3 font-mono text-xs">${item.id_absensi}</td>
+          <td class="p-3">${item.tanggal} • <b>${item.jam_scan}</b></td>
+          <td class="p-3 font-medium">${s ? s.nama_siswa : item.nisn} <span class="text-xs text-slate-400">(${item.nisn})</span></td>
+          <td class="p-3">${k ? k.nama_kelas : ''} - ${m ? m.nama_mapel : ''}</td>
+          <td class="p-3"><span class="px-2 py-1 rounded text-xs font-semibold ${badge}">${item.status}</span></td>
+          <td class="p-3 text-slate-500">${item.keterangan}</td>
+        </tr>`;
+      }).join('');
+
+      // Dropdown Input Absensi
+      document.getElementById('input-jadwal').innerHTML = '<option value="">-- Pilih Jadwal --</option>' +
+        db.jadwal_pelajaran.map(j => `<option value="${j.id_jadwal}">[${j.id_jadwal}] ${j.hari} (${j.jam_mulai}) - ${getKelas(j.id_kelas)?.nama_kelas} - ${getMapel(j.kode_mapel)?.nama_mapel}</option>`).join('');
+
+      document.getElementById('input-siswa').innerHTML = '<option value="">-- Pilih Siswa --</option>' +
+        db.siswa.map(s => `<option value="${s.nisn}">${s.nisn} - ${s.nama_siswa} (${getKelas(s.id_kelas)?.nama_kelas})</option>`).join('');
+
+      // Dropdown & Tabel Siswa
+      document.getElementById('s-kelas').innerHTML = db.kelas.map(k => `<option value="${k.id_kelas}">${k.nama_kelas} (${k.id_kelas})</option>`).join('');
+      document.getElementById('tabel-siswa').innerHTML = db.siswa.map(s => `<tr class="border-b">
+        <td class="p-3 font-mono text-xs">${s.nisn}</td>
+        <td class="p-3 font-medium">${s.nama_siswa}</td>
+        <td class="p-3">${s.jenis_klamin}</td>
+        <td class="p-3">${getKelas(s.id_kelas)?.nama_kelas}</td>
+        <td class="p-3">${s.no_hp_ortu}</td>
+      </tr>`).join('');
+
+      // Tabel Jadwal
+      document.getElementById('tabel-jadwal').innerHTML = db.jadwal_pelajaran.map(j => `<tr class="border-b">
+        <td class="p-3 font-mono text-xs">${j.id_jadwal}</td>
+        <td class="p-3">${j.hari}, ${j.jam_mulai} - ${j.jam_selesai}</td>
+        <td class="p-3 font-medium">${getKelas(j.id_kelas)?.nama_kelas}</td>
+        <td class="p-3">${getMapel(j.kode_mapel)?.nama_mapel}</td>
+        <td class="p-3">${getGuru(j.nip)?.nama_guru}</td>
+      </tr>`).join('');
+
+      // Skema DB
+      document.getElementById('schema-grid').innerHTML = Object.entries(db).map(([name, rows]) => `
+        <div class="border rounded p-3 bg-slate-50">
+          <div class="font-bold text-emerald-700 uppercase mb-1">TABEL: ${name} (${rows.length} baris)</div>
+          <pre class="overflow-x-auto text-slate-600">${JSON.stringify(rows[0], null, 2)}</pre>
+        </div>
+      `).join('');
+    }
+
+    function simpanAbsensi(e) {
+      e.preventDefault();
+      const now = new Date();
+      const newAbsen = {
+        id_absensi: 'ABS' + String(db.absensi.length + 1).padStart(2, '0'),
+        tanggal: now.toISOString().split('T')[0],
+        jam_scan: now.toTimeString().slice(0, 5),
+        status: document.getElementById('input-status').value,
+        keterangan: document.getElementById('input-keterangan').value,
+        id_jadwal: document.getElementById('input-jadwal').value,
+        nisn: document.getElementById('input-siswa').value
+      };
+      db.absensi.unshift(newAbsen);
+      saveDB();
+      alert('Data kehadiran berhasil dicatat!');
+      switchTab('dashboard');
+    }
+
+    function tambahSiswa(e) {
+      e.preventDefault();
+      const nisn = document.getElementById('s-nisn').value;
+      if (db.siswa.some(s => s.nisn === nisn)) return alert('Error Primary Key: NISN sudah terdaftar!');
+      db.siswa.push({
+        nisn,
+        nama_siswa: document.getElementById('s-nama').value,
+        jenis_klamin: document.getElementById('s-jk').value,
+        alamat: document.getElementById('s-alamat').value,
+        no_hp_ortu: document.getElementById('s-hp').value,
+        id_kelas: document.getElementById('s-kelas').value
+      });
+      saveDB();
+      e.target.reset();
+      alert('Siswa baru berhasil ditambahkan!');
+    }
+
+    function cariKehadiranOrtu() {
+      const q = document.getElementById('cari-nisn').value.trim();
+      const container = document.getElementById('hasil-ortu');
+      if (!q) { container.innerHTML = ''; return; }
+      const hasil = db.absensi.filter(a => a.nisn === q);
+      if (hasil.length === 0) {
+        container.innerHTML = '<p class="text-sm text-red-500">Data kehadiran untuk NISN tersebut tidak ditemukan.</p>';
+        return;
+      }
+      container.innerHTML = hasil.map(a => {
+        const s = getSiswa(a.nisn);
+        const j = getJadwal(a.id_jadwal);
+        const m = j ? getMapel(j.kode_mapel) : null;
+        return `<div class="p-3 border rounded flex justify-between items-center">
+          <div>
+            <p class="font-semibold">${s?.nama_siswa} - ${m?.nama_mapel}</p>
+            <p class="text-xs text-slate-500">Tanggal: ${a.tanggal} | Jam Scan: ${a.jam_scan} | Ket: ${a.keterangan}</p>
+          </div>
+          <span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold">${a.status}</span>
+        </div>`;
+      }).join('');
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
