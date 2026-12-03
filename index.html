@@ -188,14 +188,13 @@
   </main>
 
   <script>
-    // =========================================================================
-    // ISI 2 BARIS DI BAWAH INI DENGAN PROJECT URL & ANON KEY DARI SUPABASE ANDA
-    // =========================================================================
     const SUPABASE_URL = 'https://cktcigmxizngeqzilqkx.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_590l6jqCH0HnrAg79-xXrQ_pLMPDN-f';
-    // =========================================================================
+    const SUPABASE_ANON_KEY = 'sb_publishable_590l6jqCH0HnrAg79-xXrQ_pLMPD0v1';
 
-    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let supabaseClient = null;
+    if (window.supabase) {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
 
     let db = {
       tahun_ajaran: [],
@@ -207,10 +206,28 @@
       absensi: []
     };
 
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-emerald-800', 'font-semibold');
+        btn.classList.add('hover:bg-emerald-600');
+      });
+      const activeBtn = document.getElementById('btn-' + tabName);
+      activeBtn.classList.add('bg-white', 'text-emerald-800', 'font-semibold');
+      activeBtn.classList.remove('hover:bg-emerald-600');
+    }
+
     async function loadFromCloud() {
       const syncText = document.getElementById('sync-text');
       const syncBanner = document.getElementById('sync-banner');
       syncText.innerText = 'Memuat data terbaru dari server pusat...';
+
+      if (!supabaseClient) {
+        syncBanner.className = 'mb-4 text-xs px-3 py-2 rounded bg-red-100 text-red-800 flex justify-between items-center';
+        syncText.innerText = 'Library Supabase gagal dimuat. Periksa koneksi internet Anda.';
+        return;
+      }
 
       try {
         const [ta, gr, kl, mp, sw, jw, ab] = await Promise.all([
@@ -238,20 +255,8 @@
         renderAll();
       } catch (err) {
         syncBanner.className = 'mb-4 text-xs px-3 py-2 rounded bg-red-100 text-red-800 flex justify-between items-center';
-        syncText.innerText = 'Gagal terhubung ke Supabase: ' + err.message + ' (Pastikan SUPABASE_URL dan SUPABASE_ANON_KEY sudah diisi dengan benar)';
+        syncText.innerText = 'Status Koneksi: ' + err.message;
       }
-    }
-
-    function switchTab(tabName) {
-      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-      document.getElementById('tab-' + tabName).classList.remove('hidden');
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('bg-white', 'text-emerald-800', 'font-semibold');
-        btn.classList.add('hover:bg-emerald-600');
-      });
-      const activeBtn = document.getElementById('btn-' + tabName);
-      activeBtn.classList.add('bg-white', 'text-emerald-800', 'font-semibold');
-      activeBtn.classList.remove('hover:bg-emerald-600');
     }
 
     const getSiswa = (nisn) => db.siswa.find(s => s.nisn === nisn);
@@ -285,7 +290,7 @@
       }).join('');
 
       document.getElementById('input-jadwal').innerHTML = '<option value="">-- Pilih Jadwal --</option>' +
-        db.jadwal_pelajaran.map(j => `<option value="${j.id_jadwal}">[${j.id_jadwal}] ${j.hari} (${j.jam_mulai}) - ${getKelas(j.id_kelas)?.nama_kelas} -${getMapel(j.kode_mapel)?.nama_mapel}</option>`).join('');
+        db.jadwal_pelajaran.map(j => `<option value="${j.id_jadwal}">[${j.id_jadwal}] ${j.hari} (${j.jam_mulai}) - ${getKelas(j.id_kelas)?.nama_kelas} - ${getMapel(j.kode_mapel)?.nama_mapel}</option>`).join('');
 
       document.getElementById('input-siswa').innerHTML = '<option value="">-- Pilih Siswa --</option>' +
         db.siswa.map(s => `<option value="${s.nisn}">${s.nisn} - ${s.nama_siswa} (${getKelas(s.id_kelas)?.nama_kelas})</option>`).join('');
@@ -301,7 +306,7 @@
 
       document.getElementById('tabel-jadwal').innerHTML = db.jadwal_pelajaran.map(j => `<tr class="border-b">
         <td class="p-3 font-mono text-xs">${j.id_jadwal}</td>
-        <td class="p-3">${j.hari}, ${j.jam_mulai} -${j.jam_selesai}</td>
+        <td class="p-3">${j.hari}, ${j.jam_mulai} - ${j.jam_selesai}</td>
         <td class="p-3 font-medium">${getKelas(j.id_kelas)?.nama_kelas}</td>
         <td class="p-3">${getMapel(j.kode_mapel)?.nama_mapel}</td>
         <td class="p-3">${getGuru(j.nip)?.nama_guru}</td>
@@ -370,3 +375,15 @@
         const m = j ? getMapel(j.kode_mapel) : null;
         return `<div class="p-3 border rounded flex justify-between items-center">
           <div>
+            <p class="font-semibold">${s?.nama_siswa} - ${m?.nama_mapel}</p>
+            <p class="text-xs text-slate-500">Tanggal: ${a.tanggal} | Jam Scan: ${a.jam_scan} | Ket: ${a.keterangan}</p>
+          </div>
+          <span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold">${a.status}</span>
+        </div>`;
+      }).join('');
+    }
+
+    loadFromCloud();
+  </script>
+</body>
+</html>
